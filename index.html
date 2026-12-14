@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ТИХИЙ ДОМ — Silent House</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05090b;color:#e4e9e6;font-family:Georgia,serif}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#142024eF,#030607f8);z-index:5}
+.box{width:min(560px,92vw);max-height:90vh;overflow:auto;padding:30px;background:#0b1113ed;border:1px solid #53605c;box-shadow:0 0 70px #000;border-radius:4px}
+h1{font-size:clamp(34px,7vw,64px);letter-spacing:.16em;margin:0 0 5px;text-align:center;color:#d4ded8;text-shadow:0 0 18px #9bb9a455}
+h2{text-align:center;font-weight:normal;letter-spacing:.2em;color:#9daea7;margin:4px 0 25px}
+p{line-height:1.55;color:#bac5bf}button{width:100%;padding:12px;margin:6px 0;background:#1a292b;color:#e3e9e4;border:1px solid #60716a;cursor:pointer;font:16px Georgia;letter-spacing:.08em}button:hover{background:#304345}
+small,.muted{color:#81928a}.row{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:12px 0}.row input{width:55%}label{color:#c3cec7}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2;text-shadow:0 2px 4px #000}
+#stats{position:absolute;left:22px;top:18px;font:14px Arial;line-height:1.8;background:#0610129c;padding:9px 13px;border-left:2px solid #9db4a4}
+#prompt{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);font:16px Arial;color:#e1e9df;background:#061012b8;padding:10px 16px;min-width:220px;text-align:center}
+#cross{position:absolute;left:50%;top:50%;width:4px;height:4px;background:#dce7df;border-radius:50%;box-shadow:0 0 5px white;transform:translate(-50%,-50%)}
+#message{position:absolute;left:50%;top:15%;transform:translateX(-50%);font:18px Arial;text-align:center;color:#e0e8df;max-width:80%;opacity:0;transition:opacity .4s}
+#subtitles{position:absolute;bottom:7%;width:100%;text-align:center;font:italic 18px Georgia;color:#d4ded8}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse,transparent 42%,#000b 100%)}
+#grain{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.08;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E")}
+#scare{position:fixed;inset:0;z-index:8;display:none;background:#050505;align-items:center;justify-content:center}
+#scareFace{font: bold min(30vw,220px) Arial;color:#ddd;text-shadow:0 0 30px red;filter:contrast(2)}
+@media(max-width:600px){.box{padding:20px}#stats{font-size:12px;left:8px;top:8px}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="vignette"></div><div id="grain"></div>
+<div id="hud" style="display:none"><div id="stats">🔦 ФОНАРИК: <span id="battery">100%</span><br>🧠 ПАМЯТЬ: <span id="count">0/7</span><br>📍 <span id="zone">Холл</span></div><div id="cross"></div><div id="prompt"></div><div id="message"></div><div id="subtitles"></div></div>
+<div id="scare"><div id="scareFace">◉</div></div>
+<div class="panel" id="menu"><div class="box"><h1>ТИХИЙ ДОМ</h1><h2>SILENT HOUSE</h2><p style="text-align:center">Заброшенная клиника. 03:17. Дождь не прекращается.</p><p>Ты — Алекс. В письме было всего три слова: <i>«Вернись за памятью».</i> Дверь за спиной уже закрылась.</p><button id="play">ИГРАТЬ</button><button id="settings">НАСТРОЙКИ</button><button id="controls">УПРАВЛЕНИЕ</button><p class="muted" style="text-align:center">Рекомендуются наушники. Игра содержит скримеры.</p></div></div>
+<div class="panel" id="settingsPanel" style="display:none"><div class="box"><h2>НАСТРОЙКИ</h2><div class="row"><label>Громкость эффектов</label><input id="volume" type="range" min="0" max="1" step=".05" value=".65"></div><div class="row"><label>Чувствительность мыши</label><input id="sensitivity" type="range" min=".2" max="2" step=".1" value=".8"></div><div class="row"><label>Яркость</label><input id="brightness" type="range" min=".5" max="1.5" step=".05" value="1"></div><div class="row"><label>Качество</label><select id="quality"><option>Низкое</option><option selected>Среднее</option><option>Высокое</option></select></div><div class="row"><label>Тряска экрана</label><input id="shake" type="checkbox" checked></div><div class="row"><label>Субтитры</label><input id="captions" type="checkbox" checked></div><button id="settingsBack">НАЗАД</button></div></div>
+<div class="panel" id="infoPanel" style="display:none"><div class="box"><h2>УПРАВЛЕНИЕ</h2><p><b>W A S D</b> — движение<br><b>Мышь</b> — осмотр<br><b>Shift</b> — бег (шумит)<br><b>Ctrl</b> — присесть<br><b>E</b> — взаимодействие / взять память<br><b>F</b> — фонарик<br><b>Esc</b> — пауза</p><p class="muted">Собери 7 фрагментов памяти. Избегай тех, кто остался в клинике.</p><button id="infoBack">НАЗАД</button></div></div>
+<div class="panel" id="pause" style="display:none"><div class="box"><h2>ПАУЗА</h2><button id="resume">ПРОДОЛЖИТЬ</button><button id="pauseMenu">В ГЛАВНОЕ МЕНЮ</button></div></div>
+<div class="panel" id="dead" style="display:none"><div class="box"><h1 style="font-size:42px">ТЫ НЕ ВЫЖИЛ</h1><p style="text-align:center">Дом снова забрал тебя.</p><button id="respawn">С ЧЕКПОИНТА</button><button id="deadMenu">В ГЛАВНОЕ МЕНЮ</button></div></div>
+<div class="panel" id="ending" style="display:none"><div class="box"><h1 style="font-size:42px">РАССВЕТ</h1><h2>ПАЦИЕНТ №7</h2><p id="endingText" style="text-align:center;font-size:19px">Ты и есть пациент №7. Ты сбежал, но память стерлась. Тени — те, кого ты не спас. Рассвет. Ты свободен.</p><p style="text-align:center;letter-spacing:.2em">ТИХИЙ ДОМ</p><p style="text-align:center" class="muted">Конец</p><button id="endingMenu">В ГЛАВНОЕ МЕНЮ</button></div></div>
+
+<!-- Three.js r128: классические скрипты сохраняют возможность запуска HTML-файла через file:// -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
+<script>
+(() => {
+'use strict';
+// -------------------- Состояние игры --------------------
+const $=id=>document.getElementById(id);
+const panels=['menu','settingsPanel','infoPanel','pause','dead','ending'];
+let scene,camera,renderer,controls,clock,flashlight,ambientAudio=null,audioCtx=null;
+let running=false,paused=true, flashlightOn=true, battery=100, fragments=0,checkpoint=0;
+let crouching=false, moving=false, sprinting=false, stepTimer=0,noiseTimer=0,scareCooldown=0;
+let objects=[],interactables=[],memories=[],enemies=[],doors=[],zoneName='Холл';
+const keys={};let sensitivity=.8,volume=.65,shake=true,subtitles=true;
+const spawnPoints=[new THREE.Vector3(0,1.7,8),new THREE.Vector3(0,1.7,0),new THREE.Vector3(0,1.7,-28),new THREE.Vector3(20,1.7,-28),new THREE.Vector3(0,1.7,-52),new THREE.Vector3(0,1.7,-78),new THREE.Vector3(0,1.7,12)];
+let baseCameraY=1.7,walkPhase=0,scareTimer=0,lastMessage=0;
+
+// -------------------- Процедурные текстуры --------------------
+function canvasTexture(kind){
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ const palettes={wall:['#343e3b','#59615b'],floor:['#282e2d','#53514a'],wood:['#382b20','#73533a'],rust:['#4b3023','#9a5832'],skin:['#b68e78','#d7b29a'],blood:['#260d0e','#6b171a']};
+ const p=palettes[kind]||palettes.wall;g.fillStyle=p[0];g.fillRect(0,0,256,256);
+ for(let i=0;i<1800;i++){let x=Math.random()*256,y=Math.random()*256,a=Math.random()*.22;g.fillStyle=Math.random()>.5?`rgba(220,220,200,${a})`:`rgba(0,0,0,${a})`;g.fillRect(x,y,Math.random()*5+1,Math.random()*5+1);}
+ if(kind==='wood'){for(let y=0;y<256;y+=48){g.strokeStyle='#17120e';g.lineWidth=3;g.beginPath();g.moveTo(0,y);g.lineTo(256,y+Math.random()*5);g.stroke();}}
+ if(kind==='wall'){for(let y=0;y<256;y+=64){g.strokeStyle='#202a27';g.beginPath();g.moveTo(0,y);g.lineTo(256,y);g.stroke();}}
+ if(kind==='blood'){g.fillStyle='#681b20';for(let i=0;i<9;i++){g.beginPath();g.arc(Math.random()*256,Math.random()*256,Math.random()*20+3,0,Math.PI*2);g.fill();}}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);return t;
+}
+const tex={wall:canvasTexture('wall'),floor:canvasTexture('floor'),wood:canvasTexture('wood'),rust:canvasTexture('rust'),skin:canvasTexture('skin'),blood:canvasTexture('blood')};
+function mat(color,texture,rough=.9,extra={}){return new THREE.MeshStandardMaterial({color,map:texture||null,roughness:rough,...extra});}
+const mats={wall:mat('#a3aaa0',tex.wall),floor:mat('#85877d',tex.floor),wood:mat('#92704d',tex.wood),dark:mat('#171d1c'),metal:mat('#555b57',null,.45),rust:mat('#75432c',tex.rust),skin:mat('#d0a68d',tex.skin),blood:mat('#591a20',tex.blood),cloth:mat('#222a29'),white:mat('#b8bdb2')};
+
+// -------------------- Создание мира --------------------
+function addBox(x,y,z,w,h,d,material,collide=true){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+ if(collide)objects.push({x,z,w,d,mesh:m});return m;
+}
+function room(cx,cz,w,d,label){
+ addBox(cx, -.18, cz,w,.36,d,mats.floor,false);
+ addBox(cx,3.2,cz,w,.35,d,mats.wall,false);
+ addBox(cx-w/2,1.5,cz,.35,3,d,mats.wall);
+ addBox(cx+w/2,1.5,cz,.35,3,d,mats.wall);
+ addBox(cx,1.5,cz-d/2,w,3,.35,mats.wall);
+ addBox(cx,1.5,cz+d/2,w,3,.35,mats.wall);
+ // Потолочные балки и лампы
+ for(let x=cx-w/2+2;x<cx+w/2-1;x+=5)addBox(x,2.95,cz,.12,.16,d-.5,mats.wood,false);
+ const lamp=new THREE.PointLight(0x9cae9c,.35,12);lamp.position.set(cx,2.65,cz);scene.add(lamp);
+ if(label)zoneMarkers.push({x:cx,z:cz,name:label});
+}
+const zoneMarkers=[];
+function corridor(cx,cz,w,len,axis='z'){
+ if(axis==='z'){addBox(cx,-.18,cz,w,.36,len,mats.floor,false);addBox(cx,3.2,cz,w,.3,len,mats.wall,false);addBox(cx-w/2,1.5,cz,.3,3,len,mats.wall);addBox(cx+w/2,1.5,cz,.3,3,len,mats.wall);}
+ else{addBox(cx,-.18,cz,len,.36,w,mats.floor,false);addBox(cx,3.2,cz,len,.3,w,mats.wall,false);addBox(cx,1.5,cz-w/2,len,3,.3,mats.wall);addBox(cx,1.5,cz+w/2,len,3,.3,mats.wall);}
+}
+function createDoor(x,y,z,axis='z',name='Дверь'){
+ const pivot=new THREE.Group();pivot.position.set(x,y,z);scene.add(pivot);
+ const leaf=new THREE.Mesh(new THREE.BoxGeometry(1.7,2.6,.12),mats.wood);leaf.position.set(.85,1.3,0);leaf.castShadow=true;pivot.add(leaf);
+ const knob=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),mats.metal);knob.position.set(1.5,1.3,.1);leaf.add(knob);
+ const item={mesh:pivot,open:false,locked:false,name,leaf};doors.push(item);
+ interactables.push({mesh:leaf,label:'E — '+name,action:()=>{if(item.locked){showMessage('Заперто. Нужно найти 7 фрагментов.');return;}item.open=!item.open;leaf.rotation.y=item.open?-1.35:0;playTone(item.open?180:90,.25,.08);}});
+ return item;
+}
+function createClinic(){
+ scene.background=new THREE.Color(0x111b1c);scene.fog=new THREE.FogExp2(0x182321,.027);
+ const hemi=new THREE.HemisphereLight(0x87958a,0x151b1a,.45);scene.add(hemi);
+ const moon=new THREE.DirectionalLight(0x9eafa5,.45);moon.position.set(-12,20,8);moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);scene.add(moon);
+ // Холл и основные коридоры
+ room(0,0,18,18,'Холл');corridor(0,-18,7,24);room(0,-37,16,14,'Палаты первого этажа');
+ corridor(0,-55,7,22);room(0,-72,16,14,'Палата №7');
+ // Второй этаж: лестничный пролёт и длинный коридор
+ room(17,-18,12,12,'Лестница');corridor(17,-38,6,28);room(17,-57,16,12,'Коридор второго этажа');
+ // Подвал и чердак — отдельные связанные зоны
+ room(-19,-38,14,16,'Подвал');corridor(-19,-58,6,24);
+ room(20,-78,16,14,'Чердак');
+ // Ресепшен, мебель и декор
+ addBox(-3,.7,1,6,1.4,1.2,mats.wood);addBox(-3,1.5,1,.12,.12,1.2,mats.metal);
+ addBox(5,.55,-2,1.2,1.1,1.2,mats.cloth);addBox(5,1.15,-2,1.25,.12,1.25,mats.wood);
+ for(let i=0;i<5;i++){addBox(-6+i*2,.55,-35,1.1,1.1,2,mats.cloth);addBox(-6+i*2,1.15,-35,1.1,.12,2,mats.white);}
+ // Палата №7
+ addBox(0,.35,-72,4,.7,7,mats.cloth);addBox(0,.75,-72,4,.12,7,mats.white);
+ addBox(-5,1,-77,.3,2,.3,mats.rust);addBox(-5,2,-77,1.5,.1,1.5,mats.metal);
+ // Лестница как последовательность ступеней
+ for(let i=0;i<12;i++)addBox(17,0.12+i*.22,-12-i*.8,4,.24,.8,mats.wood);
+ // Двери и проходы
+ createDoor(0,0,9,'z','Входная дверь');
+ createDoor(0,0,-29,'z','Дверь в палаты');
+ createDoor(0,0,-64,'z','Дверь палаты №7');
+ createDoor(17,0,-24,'z','Дверь на второй этаж');
+ const exit=createDoor(0,0,8,'z','Выход');exit.locked=true;exit.mesh.position.x=0;exit.mesh.position.z=8;
+ // Дверь выхода визуально отделена от входной аркой; её открытие — финальная цель.
+ // Подсветка коридора
+ for(let z=-8;z>-85;z-=12){const l=new THREE.PointLight(0xb3c6b3,.25,9);l.position.set(0,2.6,z);scene.add(l);}
+ for(let z=-27;z>-70;z-=12){const l=new THREE.PointLight(0x9caeaa,.2,8);l.position.set(17,2.6,z);scene.add(l);}
+ addBox(-19,1,-42,2,2,2,mats.rust);addBox(-19,2,-42,2,.15,2,mats.metal);
+ // Светящиеся фрагменты памяти
+ const coords=[[3,1,-4],[-5,1,-34],[4,1,-48],[17,1,-54],[-19,1,-44],[0,1,-76],[20,1,-78]];
+ coords.forEach((v,i)=>createMemory(v[0],v[1],v[2],i));
+ // Патрульные монстры
+ createEnemy('nurse',new THREE.Vector3(0,0,-43),[new THREE.Vector3(-2,0,-34),new THREE.Vector3(2,0,-51),new THREE.Vector3(0,0,-42)]);
+ createEnemy('patient',new THREE.Vector3(17,0,-60),[new THREE.Vector3(17,0,-60),new THREE.Vector3(19,0,-72)]);
+ createEnemy('shadow',new THREE.Vector3(-19,0,-57),[]);
+ // Триггеры зон/событий
+ triggerZones.push({x:0,z:-17,r:3,cp:2,name:'Коридор 1 этажа'});
+ triggerZones.push({x:17,z:-38,r:4,cp:3,name:'Второй этаж'});
+ triggerZones.push({x:-19,z:-38,r:5,cp:4,name:'Подвал'});
+ triggerZones.push({x:0,z:-72,r:5,cp:5,name:'Палата №7'});
+ triggerZones.push({x:20,z:-78,r:5,cp:6,name:'Чердак'});
+ triggerZones.push({x:0,z:9,r:3,cp:1,name:'Выход'});
+}
+const triggerZones=[];
+function createMemory(x,y,z,index){
+ const group=new THREE.Group();group.position.set(x,y,z);
+ const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.25,1),new THREE.MeshStandardMaterial({color:0xb8e7c8,emissive:0x60d58a,emissiveIntensity:2,roughness:.2}));group.add(orb);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.42,.025,8,24),new THREE.MeshBasicMaterial({color:0x9af5b8}));ring.rotation.x=Math.PI/2;group.add(ring);
+ const light=new THREE.PointLight(0x72ff9c,.7,5);group.add(light);scene.add(group);
+ memories.push({group,index,taken:false});interactables.push({mesh:orb,label:'E — фрагмент памяти',action:()=>collectMemory(index)}); 
+}
+function createEnemy(type,pos,path){
+ const g=new THREE.Group();g.position.copy(pos);scene.add(g);
+ const dark=type==='nurse'?new THREE.MeshStandardMaterial({color:0x39413d,roughness:1}):new THREE.MeshStandardMaterial({color:0x090d0d,roughness:1});
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.9,4,8),dark);torso.position.y=1.1;torso.castShadow=true;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.32,12,10),type==='nurse'?mats.white:dark);head.position.y=1.85;g.add(head);
+ for(let s of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.065,8,8),new THREE.MeshBasicMaterial({color:type==='nurse'?0xffd5a0:0xff2020}));eye.position.set(s*.13,1.9,-.27);g.add(eye);}
+ const e={type,group:g,path,index:0,speed:type==='nurse'?1.25:type==='patient'?.8:.55,active:true,phase:Math.random()*5};enemies.push(e);
+}
+function collectMemory(i){
+ const m=memories.find(a=>a.index===i);if(!m||m.taken)return;m.taken=true;m.group.visible=false;fragments++;$('count').textContent=fragments+'/7';showMessage('Фрагмент памяти найден… '+fragments+'/7');playTone(540,.35,.08);
+ if(fragments===7){doors.forEach(d=>{if(d.name==='Выход')d.locked=false;});showMessage('Все воспоминания собраны. Выход открыт.');}
+ saveGame();
+}
+
+// -------------------- Звук Web Audio --------------------
+function initAudio(){
+ if(audioCtx)return;audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+ const master=audioCtx.createGain();master.gain.value=volume;master.connect(audioCtx.destination);
+ const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sine';osc.frequency.value=43;gain.gain.value=.035;osc.connect(gain);gain.connect(master);osc.start();
+ const lfo=audioCtx.createOscillator(),lg=audioCtx.createGain();lfo.frequency.value=.13;lg.gain.value=8;lfo.connect(lg);lg.connect(osc.frequency);lfo.start();
+ ambientAudio={master,osc,gain};
+}
+function playTone(freq,duration=.2,vol=.1){
+ if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(freq,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(30,freq*.45),audioCtx.currentTime+duration);g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(ambientAudio.master);o.start();o.stop(audioCtx.currentTime+duration);
+}
+function noiseBurst(duration=.2,vol=.15){
+ if(!audioCtx)return;const n=audioCtx.createBufferSource(),buf=audioCtx.createBuffer(1,audioCtx.sampleRate*duration,audioCtx.sampleRate),data=buf.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;n.buffer=buf;
+ const f=audioCtx.createBiquadFilter();f.type='lowpass';f.frequency.value=1200;const g=audioCtx.createGain();g.gain.value=vol;n.connect(f);f.connect(g);g.connect(ambientAudio.master);n.start();
+}
+function whisper(text){if(subtitles)$('subtitles').textContent=text;noiseBurst(.8,.06);setTimeout(()=>{if($('subtitles').textContent===text)$('subtitles').textContent='';},2500);}
+function scream(){
+ if(!running||scareCooldown>0)return;scareCooldown=12;
+ $('scare').style.display='flex';$('scareFace').textContent=Math.random()>.5?'◉':'☻';playTone(1400,.7,.5);noiseBurst(.65,.5);
+ if(shake){renderer.domElement.style.transform='translate(5px,-4px)';setTimeout(()=>renderer.domElement.style.transform='',150);}
+ setTimeout(()=>$('scare').style.display='none',450);
+}
+
+// -------------------- Взаимодействие и сохранение --------------------
+function showMessage(t){$('message').textContent=t;$('message').style.opacity=1;lastMessage=3;}
+function saveGame(){try{localStorage.setItem('silentHouseSave',JSON.stringify({fragments,checkpoint,memories:memories.map(m=>m.taken)}));}catch(e){}}
+function loadGame(){try{const d=JSON.parse(localStorage.getItem('silentHouseSave')||'null');if(d){fragments=d.fragments||0;checkpoint=d.checkpoint||0;(d.memories||[]).forEach((v,i)=>{if(memories[i]&&v){memories[i].taken=true;memories[i].group.visible=false;}});$('count').textContent=fragments+'/7';if(fragments===7)doors.forEach(d=>{if(d.name==='Выход')d.locked=false;});}}catch(e){}}
+function respawn(){const p=spawnPoints[Math.max(0,checkpoint-1)]||spawnPoints[0];controls.getObject().position.copy(p);battery=Math.max(35,battery);$('battery').textContent=Math.floor(battery)+'%';$('dead').style.display='none';paused=false;controls.lock();}
+function die(){if(paused)return;paused=true;controls.unlock();$('dead').style.display='flex';playTone(65,.8,.4);}
+function nearestInteractable(){
+ const origin=camera.position.clone(),dir=new THREE.Vector3();camera.getWorldDirection(dir);
+ let best=null,bestDist=3.1;
+ for(const it of interactables){if(it.used)continue;const p=it.mesh.getWorldPosition(new THREE.Vector3()),dist=origin.distanceTo(p);if(dist>bestDist)continue;const to=p.sub(origin).normalize();if(dir.dot(to)>.72){best=it;bestDist=dist;}}
+ return best;
+}
+function interact(){const it=nearestInteractable();if(it)it.action();else showMessage('Здесь нечего трогать.');}
+function updateDoorsAndPrompt(){const it=nearestInteractable();$('prompt').textContent=it?it.label:'';}
+
+// -------------------- ИИ противников --------------------
+function updateEnemies(dt){
+ const player=controls.getObject().position;
+ enemies.forEach(e=>{
+  e.phase+=dt*3;e.group.position.y=Math.sin(e.phase)*.07;
+  const dx=player.x-e.group.position.x,dz=player.z-e.group.position.z,dist=Math.hypot(dx,dz);
+  let target=null;
+  if(e.type==='shadow'){
+   e.group.visible=!flashlightOn;
+   if(!flashlightOn&&dist<17)target=player;
+  }else if(e.type==='patient'){
+   if(dist<8)target=player;else target=e.path[0];
+  }else{
+   if(sprinting&&dist<22)target=player;
+   else if(dist<3.0)target=player;
+   else target=e.path[e.index];
+  }
+  if(target){
+   const tx=target.x-e.group.position.x,tz=target.z-e.group.position.z,len=Math.hypot(tx,tz);
+   if(len>.5){e.group.position.x+=tx/len*e.speed*dt;e.group.position.z+=tz/len*e.speed*dt;e.group.rotation.y=Math.atan2(tx,tz);}
+  }else if(e.path.length){
+   const t=e.path[e.index],tx=t.x-e.group.position.x,tz=t.z-e.group.position.z,len=Math.hypot(tx,tz);
+   if(len<.8)e.index=(e.index+1)%e.path.length;else{e.group.position.x+=tx/len*e.speed*dt;e.group.position.z+=tz/len*e.speed*dt;}
+  }
+  if(dist<1.35){if(e.type==='nurse')scream();die();}
+ });
+}
+function updateZones(){
+ const p=controls.getObject().position;
+ triggerZones.forEach(z=>{if(Math.hypot(p.x-z.x,p.z-z.z)<z.r&&checkpoint<z.cp){checkpoint=z.cp;saveGame();showMessage('Чекпоинт сохранён: '+z.name);}});
+ let name='Холл';zoneMarkers.forEach(z=>{if(Math.hypot(p.x-z.x,p.z-z.z)<12)name=z.name;});$('zone').textContent=name;
+}
+
+// -------------------- Игровой цикл --------------------
+function animate(){
+ requestAnimationFrame(animate);if(!renderer||!scene)return;
+ const dt=Math.min(clock.getDelta(),.05);
+ if(running&&!paused){
+  const obj=controls.getObject();const speed=crouching?2.0:sprinting?6.0:3.5;
+  let forward=(keys.KeyW?1:0)-(keys.KeyS?1:0),side=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  moving=!!(forward||side);
+  if(moving){const v=new THREE.Vector3(side,0,-forward).normalize().multiplyScalar(speed*dt);controls.moveRight(v.x);controls.moveForward(-v.z);stepTimer+=dt*(sprinting?1.8:1);noiseTimer+=dt;if(stepTimer>.48){stepTimer=0;noiseBurst(.045,.035);}}
+  sprinting=!!keys.ShiftLeft&&!crouching&&moving;crouching=!!keys.ControlLeft;
+  baseCameraY=crouching?1.05:1.7;walkPhase+=dt*(sprinting?13:8);
+  obj.position.y=baseCameraY+(moving?Math.sin(walkPhase)*.045:0);
+  if(flashlightOn){battery=Math.max(0,battery-dt*.22);if(battery===0)flashlightOn=false;}
+  flashlight.intensity=flashlightOn?2.7:0;$('battery').textContent=Math.floor(battery)+'%';
+  if(scareCooldown>0)scareCooldown-=dt;
+  if(lastMessage>0){lastMessage-=dt;if(lastMessage<=0)$('message').style.opacity=0;}
+  updateEnemies(dt);updateZones();updateDoorsAndPrompt();
+  if(fragments===7&&Math.hypot(obj.position.x,obj.position.z-9)<3){showEnding();}
+  if(enemies.some(e=>e.type==='shadow'&&e.group.visible&&obj.position.distanceTo(e.group.position)<2.1))die();
+ }
+ // Анимация светящихся воспоминаний
+ memories.forEach(m=>{if(m.group.visible){m.group.rotation.y+=dt*.7;m.group.position.y=1+Math.sin(performance.now()*.001+m.index)*.12;}});
+ renderer.render(scene,camera);
+}
+function showEnding(){paused=true;controls.unlock();$('ending').style.display='flex';}
+function buildHands(){
+ const handMat=mats.skin;
+ function arm(x,y,z,rot){const g=new THREE.Group();g.position.set(x,y,z);camera.add(g);
+  const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),handMat);upper.rotation.z=rot;upper.position.y=-.22;g.add(upper);
+  const fist=new THREE.Mesh(new THREE.SphereGeometry(.14,12,10),handMat);fist.position.set(0,-.52,-.08);g.add(fist);return g;}
+ const left=arm(-.48,-.38,-.75,.28),right=arm(.48,-.4,-.7,-.28);
+ const torch=new THREE.Group();torch.position.set(-.48,-.67,-.9);torch.rotation.z=-.2;camera.add(torch);
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.42,12),mats.metal);body.rotation.x=Math.PI/2;torch.add(body);
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.08,12),new THREE.MeshStandardMaterial({color:0xc9d2bd,emissive:0x809b77,emissiveIntensity:1}));cap.rotation.x=Math.PI/2;cap.position.z=-.23;torch.add(cap);
+ return {left,right,torch};
+}
+
+// -------------------- Инициализация и меню --------------------
+function init(){
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);
+ camera.position.set(0,1.7,8);
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+ $('game').appendChild(renderer.domElement);
+ controls=new THREE.PointerLockControls(camera,renderer.domElement);scene.add(controls.getObject());
+ clock=new THREE.Clock();
+ createClinic();
+ // Фонарик закреплён на камере и направлен вперёд
+ flashlight=new THREE.SpotLight(0xdce8d9,2.7,24,Math.PI/7,.38,1.3);flashlight.position.set(0,0,0);flashlight.target.position.set(0,0,-1);camera.add(flashlight);camera.add(flashlight.target);
+ const hands=buildHands();
+ controls.addEventListener('lock',()=>{paused=false;$('pause').style.display='none';});
+ controls.addEventListener('unlock',()=>{if(running&&$('dead').style.display!=='flex'&&$('ending').style.display!=='flex'&&$('menu').style.display==='none'){paused=true;$('pause').style.display='flex';}});
+ loadGame();animate();
+}
+function startGame(){
+ if(!renderer)init();
+ initAudio();running=true;paused=false;$('menu').style.display='none';$('hud').style.display='block';
+ controls.getObject().position.copy(spawnPoints[Math.max(0,checkpoint-1)]);
+ controls.lock();
+}
+function mainMenu(){running=false;paused=true;panels.forEach(id=>$(id).style.display='none');$('menu').style.display='flex';$('hud').style.display='none';if(controls&&controls.isLocked)controls.unlock();}
+$('play').onclick=startGame;
+$('settings').onclick=()=>{$('menu').style.display='none';$('settingsPanel').style.display='flex';};
+$('controls').onclick=()=>{$('menu').style.display='none';$('infoPanel').style.display='flex';};
+$('settingsBack').onclick=()=>{$('settingsPanel').style.display='none';$('menu').style.display='flex';};
+$('infoBack').onclick=()=>{$('infoPanel').style.display='none';$('menu').style.display='flex';};
+$('resume').onclick=()=>controls.lock();
+$('pauseMenu').onclick=mainMenu;$('deadMenu').onclick=mainMenu;$('endingMenu').onclick=mainMenu;
+$('respawn').onclick=respawn;
+$('volume').oninput=e=>{volume=+e.target.value;if(ambientAudio)ambientAudio.master.gain.value=volume;};
+$('sensitivity').oninput=e=>{sensitivity=+e.target.value;if(controls)controls.pointerSpeed=sensitivity;};
+$('brightness').oninput=e=>{if(renderer)renderer.toneMappingExposure=+e.target.value;};
+$('quality').onchange=e=>{if(renderer){const q=e.target.value;renderer.setPixelRatio(Math.min(devicePixelRatio,q==='Высокое'?2:q==='Среднее'?1.5:1));}};
+$('shake').onchange=e=>shake=e.target.checked;$('captions').onchange=e=>subtitles=e.target.checked;
+$('deadMenu').onclick=mainMenu;
+$('endingMenu').onclick=mainMenu;
+$('game').addEventListener('click',()=>{if(running&&paused&&$('pause').style.display==='none'&&$('dead').style.display==='none')controls.lock();});
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'&&running&&!paused)interact();if(e.code==='KeyF'&&running&&!paused){flashlightOn=!flashlightOn;if(battery<=0){flashlightOn=false;showMessage('Батарея разряжена.');}playTone(220,.08,.04);}if(e.code==='Escape'&&running&&!paused){paused=true;}});
+window.addEventListener('keyup',e=>keys[e.code]=false);
+window.addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));});
+})();
+</script>
+</body></html>
